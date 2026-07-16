@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PrintOS 3D — Gestão de Impressão 3D</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0b0f17;
+    --panel:#111827;
+    --panel-2:#151e2e;
+    --panel-3:#0f1724;
+    --line:rgba(148,163,184,.18);
+    --line-strong:rgba(148,163,184,.28);
+    --text:#f8fafc;
+    --muted:#94a3b8;
+    --soft:#cbd5e1;
+    --brand:#ff7a3d;
+    --brand-2:#ffb14e;
+    --blue:#38bdf8;
+    --green:#22c55e;
+    --red:#ef4444;
+    --yellow:#f59e0b;
+    --shadow:0 20px 70px rgba(0,0,0,.38);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    min-height:100vh;
+    font-family:Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(circle at 18% 5%, rgba(255,122,61,.20), transparent 28%),
+      radial-gradient(circle at 92% 8%, rgba(56,189,248,.16), transparent 30%),
+      radial-gradient(circle at 50% 95%, rgba(255,177,78,.10), transparent 36%),
+      var(--bg);
+    overflow-x:hidden;
+  }
+  .app{display:grid;grid-template-columns:280px 1fr;min-height:100vh}
+  aside{
+    position:sticky;top:0;height:100vh;padding:24px 18px;
+    background:linear-gradient(180deg, rgba(17,24,39,.96), rgba(11,15,23,.92));
+    border-right:1px solid var(--line);backdrop-filter:blur(18px)
+  }
+  .brand{display:flex;align-items:center;gap:13px;padding:8px 10px 26px;border-bottom:1px solid var(--line)}
+  .mark{width:44px;height:44px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,var(--brand),#f43f5e);box-shadow:0 12px 30px rgba(255,122,61,.28);font-weight:900}
+  .brand h1{font-size:18px;margin:0;letter-spacing:-.03em}.brand p{margin:2px 0 0;color:var(--muted);font-size:12px}
+  .menu{padding:20px 0;display:grid;gap:6px;position:relative}
+  .item{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:15px;color:var(--muted);font-weight:650;font-size:14px;cursor:pointer;border:1px solid transparent}
+  .item.active{color:#fff;background:linear-gradient(135deg,rgba(255,122,61,.16),rgba(56,189,248,.07));border-color:rgba(255,122,61,.28)}
+  .item:hover{background:rgba(148,163,184,.08);color:#fff}
+  .side-card{position:absolute;left:18px;right:18px;bottom:22px;padding:16px;border:1px solid var(--line);border-radius:18px;background:rgba(15,23,36,.72)}
+  .side-card b{display:block;font-size:13px}.side-card span{display:block;margin-top:5px;font-size:12px;color:var(--muted);line-height:1.45}
+  main{padding:28px 34px 56px;max-width:1480px;width:100%}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:24px;flex-wrap:wrap}
+  .eyebrow{color:var(--brand-2);font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+  .top h2{font-size:34px;line-height:1.05;margin:6px 0 0;letter-spacing:-.055em}
+  .top p{margin:9px 0 0;color:var(--muted);font-size:14px}
+  .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .search{width:220px;height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(15,23,36,.75);color:var(--soft);padding:0 14px}
+  .btn{height:44px;border:0;border-radius:14px;padding:0 16px;background:linear-gradient(135deg,var(--brand),#f43f5e);color:#fff;font-weight:800;box-shadow:0 14px 34px rgba(255,122,61,.22);cursor:pointer;transition:transform .15s ease}
+  .btn:hover{transform:translateY(-2px)}
+  .btn.ghost{background:rgba(148,163,184,.09);border:1px solid var(--line);box-shadow:none;color:var(--soft)}
+  .btn.danger{background:linear-gradient(135deg,#ef4444,#b91c1c)}
+  .hero{display:grid;grid-template-columns:1.3fr .7fr;gap:18px;margin-bottom:18px}
+  .panel{border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(180deg,rgba(17,24,39,.86),rgba(15,23,36,.72));box-shadow:var(--shadow);overflow:hidden}
+  .hero-left{padding:24px;position:relative}
+  .hero-left:before{content:"";position:absolute;right:-90px;top:-90px;width:280px;height:280px;border-radius:999px;background:radial-gradient(circle,rgba(255,122,61,.28),transparent 65%)}
+  .status-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .pill{border:1px solid var(--line);border-radius:999px;padding:8px 12px;color:var(--soft);font-size:13px;background:rgba(255,255,255,.04)}
+  .pill.good{color:#86efac;border-color:rgba(34,197,94,.28);background:rgba(34,197,94,.08)}
+  .pill.bad{color:#fca5a5;border-color:rgba(239,68,68,.28);background:rgba(239,68,68,.08)}
+  .hero h3{font-size:25px;line-height:1.12;margin:0;letter-spacing:-.04em}
+  .hero p{color:var(--muted);line-height:1.55;margin:11px 0 0}
+  .quick-price{padding:22px}
+  .price{font-size:42px;font-weight:950;letter-spacing:-.06em;margin:12px 0 3px}
+  .quick-price small{color:var(--muted)}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}
+  .kpi{padding:18px;border:1px solid var(--line);border-radius:20px;background:rgba(17,24,39,.72);box-shadow:0 14px 34px rgba(0,0,0,.16);transition:transform .2s ease}
+  .kpi:hover{transform:translateY(-3px)}
+  .kpi-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .kpi .label{color:var(--muted);font-size:13px;font-weight:700}
+  .kpi .value{font-size:26px;font-weight:900;letter-spacing:-.04em}
+  .delta{font-size:12px;font-weight:800;border-radius:999px;padding:5px 8px}
+  .delta.up{color:#86efac;background:rgba(34,197,94,.10)}
+  .delta.warn{color:#fbbf24;background:rgba(245,158,11,.10)}
+  .grid{display:grid;grid-template-columns:1.25fr .75fr;gap:18px}
+  .card{padding:22px;border:1px solid var(--line);border-radius:var(--radius);background:rgba(17,24,39,.70);box-shadow:0 16px 45px rgba(0,0,0,.18);margin-bottom:18px}
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:18px;flex-wrap:wrap}
+  .card h3{margin:0;font-size:17px;letter-spacing:-.025em}
+  .tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:6px 10px;background:rgba(148,163,184,.06)}
+  .chart-wrap{height:260px;position:relative;border-radius:18px;background:linear-gradient(180deg,rgba(148,163,184,.06),rgba(148,163,184,.02));border:1px solid rgba(148,163,184,.10);padding:10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em;padding:0 8px 11px 0}
+  td{padding:14px 8px 14px 0;border-top:1px solid var(--line);color:var(--soft)}
+  td strong{color:#fff}
+  .badge{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:6px 9px;font-size:12px;font-weight:800}
+  .badge:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+  .ok{color:#86efac;background:rgba(34,197,94,.10)}
+  .mid{color:#fbbf24;background:rgba(245,158,11,.10)}
+  .low{color:#fca5a5;background:rgba(239,68,68,.10)}
+  .form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .field label{display:block;color:var(--muted);font-size:12px;font-weight:800;margin-bottom:7px}
+  .field input,.field select{height:44px;width:100%;border:1px solid var(--line);border-radius:13px;background:rgba(15,23,36,.78);color:var(--text);padding:0 12px;outline:none}
+  .field input:focus,.field select:focus{border-color:rgba(255,122,61,.6);box-shadow:0 0 0 4px rgba(255,122,61,.12)}
+  .calc-result{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+  .mini{border:1px solid var(--line);border-radius:16px;padding:14px;background:rgba(15,23,36,.55)}
+  .mini span{color:var(--muted);font-size:12px}
+  .mini b{display:block;margin-top:4px;font-size:18px}
+  .progress{height:10px;background:rgba(148,163,184,.12);border-radius:999px;overflow:hidden;margin-top:14px}
+  .progress div{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--brand),var(--brand-2));transition:width .5s ease}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .hint{color:var(--muted);font-size:12.5px;line-height:1.5;margin-top:8px}
+  .empty{color:var(--muted);font-size:13px;text-align:center;padding:26px 0}
+  .tab{display:none}.tab.active{display:block}
+  .mobile-bar{display:none}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#33261c;border-radius:10px}
+  @media(max-width:1100px){
+    .app{grid-template-columns:1fr}aside{display:none}
+    .mobile-bar{display:flex;position:sticky;top:0;z-index:9;padding:12px 14px;border-bottom:1px solid var(--line);background:rgba(11,15,23,.88);backdrop-filter:blur(14px);gap:8px;overflow:auto}
+    .mobile-bar .item{white-space:nowrap;padding:10px 12px}
+    .hero,.grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}
+    main{padding:22px 18px}.top{align-items:flex-start;flex-direction:column}.actions{width:100%}.search{flex:1;width:auto}
+  }
+  @media(max-width:680px){.kpis,.form-grid,.calc-result{grid-template-columns:1fr}.top h2{font-size:28px}.hero h3{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="mobile-bar">
+  <div class="item active" data-tab="home">Dashboard</div>
+  <div class="item" data-tab="preco">Precificação</div>
+  <div class="item" data-tab="estoque">Estoque</div>
+  <div class="item" data-tab="mov">Movimentações</div>
+  <div class="item" data-tab="financeiro">Financeiro</div>
+  <div class="item" data-tab="backup">Backup</div>
+</div>
+<div class="app">
+  <aside>
+    <div class="brand"><div class="mark">3D</div><div><h1>PrintOS 3D</h1><p>Gestão de produção</p></div></div>
+    <nav class="menu">
+      <div class="item active" data-tab="home">◼ Dashboard</div>
+      <div class="item" data-tab="preco">◆ Precificação</div>
+      <div class="item" data-tab="estoque">▣ Estoque</div>
+      <div class="item" data-tab="mov">↕ Movimentações</div>
+      <div class="item" data-tab="financeiro">▰ Financeiro / CMV</div>
+      <div class="item" data-tab="backup">◒ Backup</div>
+    </nav>
+    <div class="side-card"><b>Dados locais</b><span>Tudo salvo neste navegador. Exporte backup regularmente na aba Backup.</span></div>
+  </aside>
+  <main>
+
+    <!-- DASHBOARD -->
+    <section class="tab active" id="home">
+      <div class="top">
+        <div><div class="eyebrow">impressão 3D studio</div><h2>Dashboard operacional</h2><p>Controle de estoque, precificação e produção em uma tela só.</p></div>
+        <div class="actions"><button class="btn ghost" onclick="exportarBackup()">Exportar backup</button></div>
+      </div>
+
+      <div class="hero">
+        <div class="panel hero-left">
+          <div class="eyebrow">status do dia</div>
+          <h3 id="heroTitulo">Seu estoque está saudável.</h3>
+          <p>O sistema calcula o custo real de produção, controla o estoque de filamento e mostra a margem antes de você aceitar o pedido.</p>
+          <div class="status-row" id="heroPills"></div>
+        </div>
+        <div class="panel quick-price">
+          <div class="eyebrow">estoque em R$</div>
+          <div class="price" id="kpiEstoqueValor">R$ 0,00</div>
+          <small>Valor total de insumos parados no estoque hoje.</small>
+          <div class="progress"><div id="p_margemBar" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-top"><span class="label">Estoque total</span><span class="delta up">R$</span></div><div class="value" id="kpiEstoqueValor2">R$ 0,00</div></div>
+        <div class="kpi"><div class="kpi-top"><span class="label">CMV do período</span><span class="delta warn">%</span></div><div class="value" id="kpiCmv">0%</div></div>
+        <div class="kpi"><div class="kpi-top"><span class="label">Peças produzidas</span><span class="delta up">total</span></div><div class="value" id="kpiPecas">0</div></div>
+        <div class="kpi"><div class="kpi-top"><span class="label">Estoque baixo</span><span class="delta warn">alerta</span></div><div class="value" id="kpiAlertas">0</div></div>
+      </div>
+
+      <div class="grid">
+        <div class="card"><div class="card-head"><h3>Custo de material x receita</h3><span class="tag">acumulado</span></div><div class="chart-wrap"><canvas id="chartConsumoReceita"></canvas></div></div>
+        <div class="card"><div class="card-head"><h3>Alertas de estoque</h3><span class="tag">ao vivo</span></div>
+          <table id="tabelaAlertas"><thead><tr><th>Insumo</th><th>Saldo</th><th>Status</th></tr></thead><tbody></tbody></table>
+          <div class="empty" id="alertasEmpty" style="display:none">Nenhum alerta. Estoque saudável.</div>
+        </div>
+      </div>
+      <div class="card"><div class="card-head"><h3>Composição do estoque</h3><span class="tag">valor por insumo</span></div><div class="chart-wrap"><canvas id="chartEstoquePizza"></canvas></div></div>
+      <div class="card"><div class="card-head"><h3>Últimas movimentações</h3><span class="tag">recentes</span></div>
+        <table id="tabelaUltimasMov"><thead><tr><th>Data</th><th>Tipo</th><th>Insumo</th><th>Qtd (g)</th><th>Obs</th></tr></thead><tbody></tbody></table>
+        <div class="empty" id="ultimasMovEmpty" style="display:none">Nenhuma movimentação registrada ainda.</div>
+      </div>
+    </section>
+    <!-- PRECIFICAÇÃO -->
+    <section class="tab" id="preco">
+      <div class="top"><div><div class="eyebrow">precificação</div><h2>Calculadora profissional</h2><p>Preço sugerido com material, energia, desgaste, mão de obra, retrabalho e margem.</p></div></div>
+
+      <div class="card"><div class="card-head"><h3>1. Peça e material</h3></div>
+        <div class="form-grid">
+          <div class="field"><label>Insumo (do estoque)</label><select id="p_insumo"><option value="">— selecionar do estoque (opcional) —</option></select></div>
+          <div class="field"><label>Nome da peça</label><input type="text" id="p_nomePeca" placeholder="Ex: Porta-celular"></div>
+          <div class="field"><label>Peso da peça (g)</label><input type="number" id="p_peso" value="50" min="0" step="0.1"></div>
+          <div class="field"><label>Preço do filamento (R$/kg)</label><input type="number" id="p_precoFilamento" value="120" min="0" step="0.5"></div>
+          <div class="field"><label>Desperdício / purga (%)</label><input type="number" id="p_desperdicio" value="8" min="0" step="1"></div>
+          <div class="field"><label>Tempo de impressão (h)</label><input type="number" id="p_tempoImpressao" value="4" min="0" step="0.1"></div>
+        </div>
+      </div>
+
+      <div class="card"><div class="card-head"><h3>2. Energia e máquina</h3></div>
+        <div class="form-grid">
+          <div class="field"><label>Potência média (W)</label><input type="number" id="p_potencia" value="120" min="0" step="1"></div>
+          <div class="field"><label>Tarifa de energia (R$/kWh)</label><input type="number" id="p_tarifaEnergia" value="0.85" min="0" step="0.01"></div>
+          <div class="field"><label>Desgaste da máquina (R$/h)</label><input type="number" id="p_desgaste" value="1.5" min="0" step="0.1"></div>
+        </div>
+      </div>
+
+      <div class="card"><div class="card-head"><h3>3. Mão de obra e dificuldade</h3></div>
+        <div class="form-grid">
+          <div class="field"><label>Preparo + pós-processo (min)</label><input type="number" id="p_tempoMaoObra" value="20" min="0" step="1"></div>
+          <div class="field"><label>Valor da sua hora (R$)</label><input type="number" id="p_valorHora" value="25" min="0" step="1"></div>
+          <div class="field"><label>Dificuldade</label>
+            <select id="p_dificuldade"><option value="1">Simples</option><option value="1.15">Média</option><option value="1.3">Complexa</option></select>
+          </div>
+          <div class="field"><label>Margem de erro/retrabalho (%)</label><input type="number" id="p_margemErro" value="12" min="0" step="1"></div>
+        </div>
+      </div>
+
+      <div class="card"><div class="card-head"><h3>4. Margem de lucro</h3></div>
+        <div class="field"><label>Margem de lucro desejada (%)</label><input type="number" id="p_margemLucro" value="150" min="0" step="5"></div>
+        <div class="progress"><div id="p_margemBar2" style="width:0%"></div></div>
+        <div class="hint">Peças pequenas/simples: 100–200%. Personalizadas: 150–300%.</div>
+      </div>
+
+      <div class="card"><div class="card-head"><h3>Resultado</h3><span class="tag">tempo real</span></div>
+        <div class="calc-result">
+          <div class="mini"><span>Custo filamento</span><b id="p_rFilamento">R$ 0,00</b></div>
+          <div class="mini"><span>Custo energia</span><b id="p_rEnergia">R$ 0,00</b></div>
+          <div class="mini"><span>Desgaste máquina</span><b id="p_rDesgaste">R$ 0,00</b></div>
+          <div class="mini"><span>Mão de obra</span><b id="p_rMaoObra">R$ 0,00</b></div>
+          <div class="mini"><span>Custo total (c/ erro)</span><b id="p_rCustoTotal">R$ 0,00</b></div>
+          <div class="mini" style="background:linear-gradient(135deg, rgba(255,122,61,.18), rgba(244,63,94,.10)); border-color:rgba(255,122,61,.35)"><span>Preço final sugerido</span><b id="p_rPrecoFinal" style="font-size:22px">R$ 0,00</b></div>
+        </div>
+        <div class="toolbar"><button class="btn" onclick="confirmarProducao()">Confirmar produção (baixa estoque)</button></div>
+        <div class="hint">Isso registra uma saída de estoque do insumo selecionado com o peso efetivo desta peça.</div>
+      </div>
+    </section>
+    <!-- ESTOQUE -->
+    <section class="tab" id="estoque">
+      <div class="top"><div><div class="eyebrow">estoque</div><h2>Insumos cadastrados</h2><p>Controle por tipo, custo/kg, saldo e status.</p></div></div>
+      <div class="card"><div class="card-head"><h3>Cadastrar insumo</h3></div>
+        <div class="form-grid">
+          <div class="field"><label>Nome</label><input type="text" id="e_nome" placeholder="Ex: PLA Preto"></div>
+          <div class="field"><label>Tipo</label><select id="e_tipo"><option>PLA</option><option>PETG</option><option>ABS</option><option>TPU</option><option>Resina</option><option>Outro</option></select></div>
+          <div class="field"><label>Custo por kg (R$)</label><input type="number" id="e_custoKg" value="120" min="0" step="0.5"></div>
+          <div class="field"><label>Saldo inicial (g)</label><input type="number" id="e_saldoG" value="1000" min="0" step="1"></div>
+          <div class="field"><label>Estoque mínimo (g)</label><input type="number" id="e_minimoG" value="200" min="0" step="1"></div>
+          <div class="field" style="display:flex;align-items:flex-end"><button class="btn" onclick="cadastrarInsumo()">+ Adicionar insumo</button></div>
+        </div>
+      </div>
+      <div class="card"><div class="card-head"><h3>Insumos cadastrados</h3></div>
+        <table id="tabelaEstoque"><thead><tr><th>Nome</th><th>Tipo</th><th>Custo/kg</th><th>Saldo</th><th>Mínimo</th><th>Status</th><th>Ações</th></tr></thead><tbody></tbody></table>
+        <div class="empty" id="estoqueEmpty" style="display:none">Nenhum insumo cadastrado ainda.</div>
+      </div>
+    </section>
+    <!-- MOVIMENTAÇÕES -->
+    <section class="tab" id="mov">
+      <div class="top"><div><div class="eyebrow">movimentações</div><h2>Histórico de produção</h2><p>Entradas, saídas, perdas e vendas registradas.</p></div></div>
+      <div class="card"><div class="card-head"><h3>Registrar movimentação</h3></div>
+        <div class="form-grid">
+          <div class="field"><label>Tipo</label><select id="m_tipo"><option value="entrada">Entrada (compra)</option><option value="saida">Saída (consumo manual)</option><option value="perda">Perda / refugo</option></select></div>
+          <div class="field"><label>Insumo</label><select id="m_insumo"></select></div>
+          <div class="field"><label>Quantidade (g)</label><input type="number" id="m_quantidade" value="0" min="0" step="1"></div>
+          <div class="field"><label>Valor pago (R$) — só entrada</label><input type="number" id="m_valor" value="0" min="0" step="0.5"></div>
+          <div class="field"><label>Valor de venda (R$) — opcional</label><input type="number" id="m_valorVenda" value="0" min="0" step="0.5"></div>
+          <div class="field"><label>Observação / motivo</label><input type="text" id="m_obs" placeholder="Ex: peça quebrou na impressão"></div>
+        </div>
+        <div class="toolbar"><button class="btn" onclick="registrarMovimentacao()">Registrar</button></div>
+      </div>
+      <div class="card"><div class="card-head"><h3>Histórico</h3></div>
+        <table id="tabelaMov"><thead><tr><th>Data</th><th>Tipo</th><th>Insumo</th><th>Qtd (g)</th><th>Valor</th><th>Venda</th><th>Obs</th></tr></thead><tbody></tbody></table>
+        <div class="empty" id="movEmpty" style="display:none">Nenhuma movimentação registrada ainda.</div>
+      </div>
+    </section>
+    <!-- FINANCEIRO / CMV -->
+    <section class="tab" id="financeiro">
+      <div class="top"><div><div class="eyebrow">financeiro</div><h2>CMV e margem</h2><p>Resumo visual para entender se o preço está saudável.</p></div></div>
+      <div class="kpis">
+        <div class="kpi"><div class="label">Custo de material consumido</div><div class="value" id="cmv_custo">R$ 0,00</div></div>
+        <div class="kpi"><div class="label">Receita registrada</div><div class="value" id="cmv_receita">R$ 0,00</div></div>
+        <div class="kpi"><div class="label">CMV %</div><div class="value" id="cmv_pct">0%</div></div>
+        <div class="kpi"><div class="label">Margem bruta</div><div class="value" id="cmv_margem">R$ 0,00</div></div>
+      </div>
+      <div class="card"><div class="card-head"><h3>Evolução: custo x receita</h3></div><div class="chart-wrap"><canvas id="chartCmvLinha"></canvas></div></div>
+      <div class="card"><div class="card-head"><h3>Como isso é calculado</h3></div>
+        <p class="hint">CMV% = (custo do material usado em todas as saídas ÷ receita total registrada nas vendas) × 100. Registre o valor de venda na aba Movimentações (ou ao confirmar produção na Precificação). CMV acima de 30-35% em peças simples costuma indicar preço baixo demais ou desperdício alto.</p>
+      </div>
+      <div class="grid">
+        <div class="card"><div class="card-head"><h3>Consumo por insumo</h3></div>
+          <table id="tabelaCmvInsumo"><thead><tr><th>Insumo</th><th>Consumido (g)</th><th>Custo total</th></tr></thead><tbody></tbody></table>
+          <div class="empty" id="cmvInsumoEmpty" style="display:none">Sem consumo registrado ainda.</div>
+        </div>
+        <div class="card"><div class="card-head"><h3>Custo por insumo</h3></div><div class="chart-wrap"><canvas id="chartCmvBarras"></canvas></div></div>
+      </div>
+    </section>
+    <!-- BACKUP -->
+    <section class="tab" id="backup">
+      <div class="top"><div><div class="eyebrow">backup</div><h2>Exportação de dados</h2><p>Seus dados, sua responsabilidade de guardar.</p></div></div>
+      <div class="card"><div class="card-head"><h3>Por que isso importa</h3></div>
+        <p class="hint">Todos os dados ficam salvos no navegador (localStorage) deste computador. Se limpar o cache, trocar de navegador ou de PC, os dados somem. Exporte um backup regularmente.</p>
+        <div class="toolbar">
+          <button class="btn" onclick="exportarBackup()">Exportar backup (JSON)</button>
+          <button class="btn ghost" onclick="document.getElementById('inputImport').click()">Importar backup</button>
+          <input type="file" id="inputImport" accept=".json" style="display:none" onchange="importarBackup(event)">
+          <button class="btn danger" onclick="limparTudo()">Apagar todos os dados</button>
+        </div>
+      </div>
+      <div class="card"><div class="card-head"><h3>Usando a dois (você + sua esposa)</h3></div>
+        <p class="hint">Como o GitHub Pages é estático, não existe banco de dados compartilhado — cada navegador guarda sua própria cópia. Fluxo sugerido: uma pessoa registra o dia e exporta o backup; envia o JSON pra outra (WhatsApp/Drive); a outra importa antes de mexer. Se isso virar atrito, é sinal de migrar para um banco compartilhado (Supabase) — a interface continua igual, só muda o armazenamento.</p>
+      </div>
+    </section>
+
+  </main>
+</div>
+<script>
+/* ---------- NAVEGAÇÃO (sidebar + mobile bar) ---------- */
+document.querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>{
+  const tab = btn.dataset.tab;
+  document.querySelectorAll('[data-tab]').forEach(i=>i.classList.toggle('active', i.dataset.tab===tab));
+  document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('active', s.id===tab));
+  renderAll();
+}));
+
+/* ---------- ESTADO / PERSISTÊNCIA ---------- */
+const DB_KEY = 'impressao3d_dashboard_v1';
+
+function loadDB() {
+  const raw = localStorage.getItem(DB_KEY);
+  if (raw) {
+    try { return JSON.parse(raw); } catch(e) { /* fallthrough */ }
+  }
+  return { insumos: [], movimentacoes: [] };
+}
+function saveDB() { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+
+let db = loadDB();
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function fmt(v) { return 'R$ ' + (v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function fmtG(v) { return (v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' g'; }
+function hoje() { return new Date().toLocaleDateString('pt-BR'); }
+
+/* ---------- ESTOQUE ---------- */
+function statusInsumo(insumo) {
+  if (insumo.saldoG <= 0) return 'low';
+  if (insumo.saldoG <= insumo.minimoG) return 'low';
+  if (insumo.saldoG <= insumo.minimoG * 2) return 'mid';
+  return 'ok';
+}
+function statusLabel(s) { return s === 'low' ? 'Baixo' : s === 'mid' ? 'Atenção' : 'OK'; }
+
+function cadastrarInsumo() {
+  const nome = document.getElementById('e_nome').value.trim();
+  if (!nome) { alert('Informe o nome do insumo.'); return; }
+  const insumo = {
+    id: uid(),
+    nome,
+    tipo: document.getElementById('e_tipo').value,
+    custoKg: parseFloat(document.getElementById('e_custoKg').value) || 0,
+    saldoG: parseFloat(document.getElementById('e_saldoG').value) || 0,
+    minimoG: parseFloat(document.getElementById('e_minimoG').value) || 0
+  };
+  db.insumos.push(insumo);
+  saveDB();
+  document.getElementById('e_nome').value = '';
+  renderAll();
+}
+
+function excluirInsumo(id) {
+  if (!confirm('Excluir este insumo? Isso não apaga o histórico de movimentações.')) return;
+  db.insumos = db.insumos.filter(i => i.id !== id);
+  saveDB();
+  renderAll();
+}
+
+function renderEstoque() {
+  const tbody = document.querySelector('#tabelaEstoque tbody');
+  tbody.innerHTML = '';
+  document.getElementById('estoqueEmpty').style.display = db.insumos.length ? 'none' : 'block';
+  db.insumos.forEach(i => {
+    const s = statusInsumo(i);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${i.nome}</strong></td>
+      <td>${i.tipo}</td>
+      <td>${fmt(i.custoKg)}</td>
+      <td>${fmtG(i.saldoG)}</td>
+      <td>${fmtG(i.minimoG)}</td>
+      <td><span class="badge ${s}">${statusLabel(s)}</span></td>
+      <td><button class="btn ghost" style="height:34px;padding:0 10px;font-size:12px" onclick="excluirInsumo('${i.id}')">Excluir</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  const selects = [document.getElementById('m_insumo'), document.getElementById('p_insumo')];
+  selects.forEach(sel => {
+    const keepFirst = sel.id === 'p_insumo';
+    const currentVal = sel.value;
+    sel.innerHTML = keepFirst ? '<option value="">— selecionar do estoque (opcional) —</option>' : '';
+    db.insumos.forEach(i => {
+      const opt = document.createElement('option');
+      opt.value = i.id;
+      opt.textContent = `${i.nome} (${fmt(i.custoKg)}/kg, saldo ${fmtG(i.saldoG)})`;
+      sel.appendChild(opt);
+    });
+    sel.value = currentVal || '';
+  });
+}
+
+/* ---------- MOVIMENTAÇÕES ---------- */
+function registrarMovimentacao() {
+  const insumoId = document.getElementById('m_insumo').value;
+  const tipo = document.getElementById('m_tipo').value;
+  const qtd = parseFloat(document.getElementById('m_quantidade').value) || 0;
+  const valor = parseFloat(document.getElementById('m_valor').value) || 0;
+  const valorVenda = parseFloat(document.getElementById('m_valorVenda').value) || 0;
+  const obs = document.getElementById('m_obs').value.trim();
+
+  if (!insumoId) { alert('Selecione um insumo.'); return; }
+  if (qtd <= 0) { alert('Informe uma quantidade maior que zero.'); return; }
+
+  const insumo = db.insumos.find(i => i.id === insumoId);
+  if (!insumo) return;
+
+  if (tipo === 'entrada') {
+    insumo.saldoG += qtd;
+  } else {
+    insumo.saldoG = Math.max(0, insumo.saldoG - qtd);
+  }
+
+  db.movimentacoes.push({
+    id: uid(), data: hoje(), tipo, insumoId, insumoNome: insumo.nome,
+    quantidadeG: qtd, valor: tipo === 'entrada' ? valor : (qtd/1000)*insumo.custoKg,
+    valorVenda: tipo !== 'entrada' ? valorVenda : 0, obs
+  });
+
+  saveDB();
+  document.getElementById('m_quantidade').value = 0;
+  document.getElementById('m_valor').value = 0;
+  document.getElementById('m_valorVenda').value = 0;
+  document.getElementById('m_obs').value = '';
+  renderAll();
+}
+
+function renderMovimentacoes() {
+  const tbody = document.querySelector('#tabelaMov tbody');
+  tbody.innerHTML = '';
+  const list = [...db.movimentacoes].reverse();
+  document.getElementById('movEmpty').style.display = list.length ? 'none' : 'block';
+  list.forEach(m => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${m.data}</td>
+      <td>${m.tipo === 'entrada' ? 'Entrada' : m.tipo === 'saida' ? 'Saída' : 'Perda'}</td>
+      <td>${m.insumoNome}</td>
+      <td>${fmtG(m.quantidadeG)}</td>
+      <td>${fmt(m.valor)}</td>
+      <td>${m.valorVenda ? fmt(m.valorVenda) : '-'}</td>
+      <td>${m.obs || '-'}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  const tbody2 = document.querySelector('#tabelaUltimasMov tbody');
+  tbody2.innerHTML = '';
+  const last5 = list.slice(0, 5);
+  document.getElementById('ultimasMovEmpty').style.display = last5.length ? 'none' : 'block';
+  last5.forEach(m => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${m.data}</td><td>${m.tipo}</td><td>${m.insumoNome}</td><td>${fmtG(m.quantidadeG)}</td><td>${m.obs || '-'}</td>`;
+    tbody2.appendChild(tr);
+  });
+}
+
+/* ---------- PRECIFICAÇÃO ---------- */
+document.getElementById('p_insumo').addEventListener('change', function() {
+  const insumo = db.insumos.find(i => i.id === this.value);
+  if (insumo) document.getElementById('p_precoFilamento').value = insumo.custoKg;
+  calcularPreco();
+});
+
+const precoIds = ['p_insumo','p_peso','p_precoFilamento','p_desperdicio','p_tempoImpressao','p_potencia','p_tarifaEnergia','p_desgaste','p_tempoMaoObra','p_valorHora','p_dificuldade','p_margemErro','p_margemLucro'];
+
+function calcularPreco() {
+  const peso = parseFloat(document.getElementById('p_peso').value) || 0;
+  const precoFilamento = parseFloat(document.getElementById('p_precoFilamento').value) || 0;
+  const desperdicio = parseFloat(document.getElementById('p_desperdicio').value) || 0;
+  const tempoImpressao = parseFloat(document.getElementById('p_tempoImpressao').value) || 0;
+  const potencia = parseFloat(document.getElementById('p_potencia').value) || 0;
+  const tarifaEnergia = parseFloat(document.getElementById('p_tarifaEnergia').value) || 0;
+  const desgasteHora = parseFloat(document.getElementById('p_desgaste').value) || 0;
+  const tempoMaoObraMin = parseFloat(document.getElementById('p_tempoMaoObra').value) || 0;
+  const valorHora = parseFloat(document.getElementById('p_valorHora').value) || 0;
+  const dificuldade = parseFloat(document.getElementById('p_dificuldade').value) || 1;
+  const margemErroPct = parseFloat(document.getElementById('p_margemErro').value) || 0;
+  const margemLucroPct = parseFloat(document.getElementById('p_margemLucro').value) || 0;
+
+  const pesoEfetivo = peso * (1 + desperdicio / 100);
+  const custoFilamento = (pesoEfetivo / 1000) * precoFilamento;
+  const kwh = (potencia / 1000) * tempoImpressao;
+  const custoEnergia = kwh * tarifaEnergia;
+  const custoDesgaste = desgasteHora * tempoImpressao;
+  const custoMaoObra = ((tempoMaoObraMin / 60) * valorHora) * dificuldade;
+  const subtotal = custoFilamento + custoEnergia + custoDesgaste + custoMaoObra;
+  const valorErro = subtotal * (margemErroPct / 100);
+  const custoTotal = subtotal + valorErro;
+  const valorLucro = custoTotal * (margemLucroPct / 100);
+  const precoFinal = custoTotal + valorLucro;
+
+  document.getElementById('p_rFilamento').textContent = fmt(custoFilamento);
+  document.getElementById('p_rEnergia').textContent = fmt(custoEnergia);
+  document.getElementById('p_rDesgaste').textContent = fmt(custoDesgaste);
+  document.getElementById('p_rMaoObra').textContent = fmt(custoMaoObra);
+  document.getElementById('p_rCustoTotal').textContent = fmt(custoTotal);
+  document.getElementById('p_rPrecoFinal').textContent = fmt(precoFinal);
+  const barWidth = Math.min(100, margemLucroPct / 3) + '%';
+  document.getElementById('p_margemBar2').style.width = barWidth;
+  document.getElementById('p_margemBar').style.width = barWidth;
+
+  return { pesoEfetivo, custoFilamento, precoFinal };
+}
+
+function confirmarProducao() {
+  const insumoId = document.getElementById('p_insumo').value;
+  const nomePeca = document.getElementById('p_nomePeca').value.trim() || 'Peça sem nome';
+  const calc = calcularPreco();
+
+  if (!insumoId) {
+    alert('Selecione um insumo do estoque para dar baixa automática.');
+    return;
+  }
+  const insumo = db.insumos.find(i => i.id === insumoId);
+  if (!insumo) return;
+
+  insumo.saldoG = Math.max(0, insumo.saldoG - calc.pesoEfetivo);
+
+  db.movimentacoes.push({
+    id: uid(), data: hoje(), tipo: 'saida', insumoId, insumoNome: insumo.nome,
+    quantidadeG: calc.pesoEfetivo, valor: calc.custoFilamento,
+    valorVenda: calc.precoFinal, obs: `Produção: ${nomePeca}`
+  });
+
+  saveDB();
+  renderAll();
+  alert(`Produção confirmada! Estoque de "${insumo.nome}" atualizado.`);
+}
+
+precoIds.forEach(id => {
+  document.getElementById(id).addEventListener('input', calcularPreco);
+  document.getElementById(id).addEventListener('change', calcularPreco);
+});
+
+/* ---------- GRÁFICOS ---------- */
+let chartConsumoReceita, chartEstoquePizza, chartCmvLinha, chartCmvBarras;
+const chartColors = ['#ff7a3d', '#f43f5e', '#a855f7', '#ffb14e', '#22c55e', '#38bdf8', '#f472b6'];
+const chartDefaults = {
+  plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 } } } },
+  scales: {
+    x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(148,163,184,0.08)' } },
+    y: { ticks: { color: '#64748b' }, grid: { color: 'rgba(148,163,184,0.08)' } }
+  }
+};
+
+function renderCharts() {
+  const consumos = db.movimentacoes.filter(m => m.tipo === 'saida' || m.tipo === 'perda');
+
+  const porData = {};
+  consumos.forEach(m => {
+    if (!porData[m.data]) porData[m.data] = { custo: 0, receita: 0 };
+    porData[m.data].custo += m.valor || 0;
+    porData[m.data].receita += m.valorVenda || 0;
+  });
+  const datas = Object.keys(porData);
+  const custos = datas.map(d => porData[d].custo);
+  const receitas = datas.map(d => porData[d].receita);
+
+  const ctx1 = document.getElementById('chartConsumoReceita');
+  if (ctx1) {
+    if (chartConsumoReceita) chartConsumoReceita.destroy();
+    chartConsumoReceita = new Chart(ctx1, {
+      type: 'line',
+      data: { labels: datas.length ? datas : ['Sem dados'], datasets: [
+        { label: 'Custo material', data: custos.length ? custos : [0], borderColor: '#f43f5e', backgroundColor: 'rgba(244,63,94,0.15)', tension: 0.35, fill: true },
+        { label: 'Receita', data: receitas.length ? receitas : [0], borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.12)', tension: 0.35, fill: true }
+      ]},
+      options: { ...chartDefaults, responsive: true, maintainAspectRatio: false, animation: { duration: 900, easing: 'easeOutQuart' } }
+    });
+  }
+
+  const ctx2 = document.getElementById('chartEstoquePizza');
+  if (ctx2) {
+    if (chartEstoquePizza) chartEstoquePizza.destroy();
+    const labels = db.insumos.map(i => i.nome);
+    const valores = db.insumos.map(i => (i.saldoG/1000) * i.custoKg);
+    chartEstoquePizza = new Chart(ctx2, {
+      type: 'doughnut',
+      data: { labels: labels.length ? labels : ['Sem insumos'], datasets: [{ data: valores.length ? valores : [1], backgroundColor: chartColors, borderColor: '#111827', borderWidth: 3 }] },
+      options: { ...chartDefaults, responsive: true, maintainAspectRatio: false, cutout: '62%', animation: { duration: 900, easing: 'easeOutQuart' } }
+    });
+  }
+
+  const ctx3 = document.getElementById('chartCmvLinha');
+  if (ctx3) {
+    if (chartCmvLinha) chartCmvLinha.destroy();
+    chartCmvLinha = new Chart(ctx3, {
+      type: 'line',
+      data: { labels: datas.length ? datas : ['Sem dados'], datasets: [
+        { label: 'Custo material', data: custos.length ? custos : [0], borderColor: '#ff7a3d', backgroundColor: 'rgba(255,122,61,0.15)', tension: 0.35, fill: true },
+        { label: 'Receita', data: receitas.length ? receitas : [0], borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.12)', tension: 0.35, fill: true }
+      ]},
+      options: { ...chartDefaults, responsive: true, maintainAspectRatio: false, animation: { duration: 900, easing: 'easeOutQuart' } }
+    });
+  }
+
+  const porInsumo = {};
+  consumos.forEach(m => {
+    if (!porInsumo[m.insumoNome]) porInsumo[m.insumoNome] = 0;
+    porInsumo[m.insumoNome] += m.valor || 0;
+  });
+  const ctx4 = document.getElementById('chartCmvBarras');
+  if (ctx4) {
+    if (chartCmvBarras) chartCmvBarras.destroy();
+    const labels = Object.keys(porInsumo);
+    const valores = Object.values(porInsumo);
+    chartCmvBarras = new Chart(ctx4, {
+      type: 'bar',
+      data: { labels: labels.length ? labels : ['Sem dados'], datasets: [{ label: 'Custo (R$)', data: valores.length ? valores : [0], backgroundColor: chartColors, borderRadius: 8 }] },
+      options: { ...chartDefaults, responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, animation: { duration: 900, easing: 'easeOutQuart' } }
+    });
+  }
+}
+
+/* ---------- CMV / DASHBOARD ---------- */
+function renderCmvEDashboard() {
+  const consumos = db.movimentacoes.filter(m => m.tipo === 'saida' || m.tipo === 'perda');
+  const custoTotal = consumos.reduce((acc, m) => acc + (m.valor || 0), 0);
+  const receitaTotal = consumos.reduce((acc, m) => acc + (m.valorVenda || 0), 0);
+  const cmvPct = receitaTotal > 0 ? (custoTotal / receitaTotal) * 100 : 0;
+  const margem = receitaTotal - custoTotal;
+
+  document.getElementById('cmv_custo').textContent = fmt(custoTotal);
+  document.getElementById('cmv_receita').textContent = fmt(receitaTotal);
+  document.getElementById('cmv_pct').textContent = cmvPct.toFixed(1) + '%';
+  document.getElementById('cmv_margem').textContent = fmt(margem);
+
+  const porInsumo = {};
+  consumos.forEach(m => {
+    if (!porInsumo[m.insumoNome]) porInsumo[m.insumoNome] = { g: 0, custo: 0 };
+    porInsumo[m.insumoNome].g += m.quantidadeG;
+    porInsumo[m.insumoNome].custo += m.valor || 0;
+  });
+  const tbody = document.querySelector('#tabelaCmvInsumo tbody');
+  tbody.innerHTML = '';
+  const entries = Object.entries(porInsumo);
+  document.getElementById('cmvInsumoEmpty').style.display = entries.length ? 'none' : 'block';
+  entries.forEach(([nome, v]) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><strong>${nome}</strong></td><td>${fmtG(v.g)}</td><td>${fmt(v.custo)}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  const estoqueValor = db.insumos.reduce((acc, i) => acc + (i.saldoG/1000) * i.custoKg, 0);
+  document.getElementById('kpiEstoqueValor').textContent = fmt(estoqueValor);
+  document.getElementById('kpiEstoqueValor2').textContent = fmt(estoqueValor);
+  document.getElementById('kpiCmv').textContent = cmvPct.toFixed(1) + '%';
+
+  const pecasMes = db.movimentacoes.filter(m => m.tipo === 'saida' && m.obs && m.obs.startsWith('Produção')).length;
+  document.getElementById('kpiPecas').textContent = pecasMes;
+
+  const alertas = db.insumos.filter(i => statusInsumo(i) !== 'ok');
+  document.getElementById('kpiAlertas').textContent = alertas.length;
+
+  const tbodyA = document.querySelector('#tabelaAlertas tbody');
+  tbodyA.innerHTML = '';
+  document.getElementById('alertasEmpty').style.display = alertas.length ? 'none' : 'block';
+  alertas.forEach(i => {
+    const s = statusInsumo(i);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><strong>${i.nome}</strong></td><td>${fmtG(i.saldoG)}</td><td><span class="badge ${s}">${statusLabel(s)}</span></td>`;
+    tbodyA.appendChild(tr);
+  });
+
+  const heroTitulo = document.getElementById('heroTitulo');
+  const heroPills = document.getElementById('heroPills');
+  if (alertas.length > 0) {
+    heroTitulo.textContent = `Atenção: ${alertas.length} insumo(s) com estoque baixo.`;
+  } else {
+    heroTitulo.textContent = 'Seu estoque está saudável hoje.';
+  }
+  heroPills.innerHTML = `
+    <span class="pill good">${pecasMes} peças produzidas</span>
+    <span class="pill">${db.insumos.length} insumos cadastrados</span>
+    <span class="pill ${cmvPct > 30 ? 'bad' : 'good'}">CMV ${cmvPct.toFixed(1)}%</span>
+    <span class="pill ${alertas.length ? 'bad' : 'good'}">${alertas.length} alerta(s)</span>
+  `;
+
+  renderCharts();
+}
+
+/* ---------- BACKUP ---------- */
+function exportarBackup() {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `backup-impressao3d-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+function importarBackup(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const imported = JSON.parse(e.target.result);
+      if (!imported.insumos || !imported.movimentacoes) throw new Error('Formato inválido');
+      db = imported;
+      saveDB();
+      renderAll();
+      alert('Backup importado com sucesso!');
+    } catch (err) {
+      alert('Arquivo inválido: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+function limparTudo() {
+  if (!confirm('Isso vai apagar TODOS os dados (estoque e movimentações) deste navegador. Tem certeza?')) return;
+  db = { insumos: [], movimentacoes: [] };
+  saveDB();
+  renderAll();
+}
+
+/* ---------- RENDER GERAL ---------- */
+function renderAll() {
+  renderEstoque();
+  renderMovimentacoes();
+  calcularPreco();
+  renderCmvEDashboard();
+}
+renderAll();
+</script>
+</body>
+</html>
